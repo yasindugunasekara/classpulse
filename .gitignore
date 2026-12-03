@@ -7,3 +7,4 @@ certs/*.p12
 # Runtime data
 data/
 exports/
+/doc

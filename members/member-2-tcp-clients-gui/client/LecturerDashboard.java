@@ -324,11 +324,63 @@ public class LecturerDashboard extends JFrame implements ServerListener {
 
     private void pollCommand(String cmd) {
         String sel = pollList.getSelectedValue();
+        if (Protocol.STOP_POLL.equals(cmd)) {
+            // only one poll can run at a time, so "Stop poll" always means that one
+            for (int i = 0; i < pollModel.size(); i++) {
+                if (hasState(pollModel.get(i), "OPEN")) {
+                    sel = pollModel.get(i);
+                }
+            }
+        }
         if (sel == null) {
-            appendLog("Select a poll in the list first.");
+            appendLog(pollModel.isEmpty() ? "Create a poll first." : "Select a poll in the list first.");
             return;
         }
-        client.send(Protocol.join(cmd, sel.substring(0, sel.indexOf(':'))));
+        client.send(Protocol.join(cmd, pollId(sel)));
+    }
+
+    /**
+     * Refills the poll list. Clearing the model also clears the selection, so choose again:
+     * a newly created poll, else the poll that was selected, else the next one not used yet.
+     */
+    private void showPolls(List<String> items) {
+        String selected = pollList.getSelectedValue();
+        List<String> oldIds = new ArrayList<>();
+        for (int i = 0; i < pollModel.size(); i++) {
+            oldIds.add(pollId(pollModel.get(i)));
+        }
+        int added = -1;
+        int kept = -1;
+        int unused = -1;
+        pollModel.clear();
+        for (int i = 0; i < items.size(); i++) {
+            String item = items.get(i);
+            pollModel.addElement(item);
+            if (hasState(item, "CREATED")) {
+                if (unused < 0) {
+                    unused = i;
+                }
+                if (added < 0 && !oldIds.contains(pollId(item))) {
+                    added = i;
+                }
+            }
+            if (selected != null && pollId(item).equals(pollId(selected)) && !hasState(item, "CLOSED")) {
+                kept = i;
+            }
+        }
+        int choice = added >= 0 ? added : kept >= 0 ? kept : unused;
+        if (choice >= 0) {
+            pollList.setSelectedIndex(choice);
+            pollList.ensureIndexIsVisible(choice);
+        }
+    }
+
+    private static String pollId(String item) {
+        return item.substring(0, item.indexOf(':'));
+    }
+
+    private static boolean hasState(String item, String state) {
+        return item.startsWith("[" + state + "]", item.indexOf(':') + 1);
     }
 
     private void export(String type, String name) {
@@ -401,14 +453,9 @@ public class LecturerDashboard extends JFrame implements ServerListener {
             }
             case Protocol.ATT_COUNT -> attCount.setText(p[1] + " / " + p[2]);
             case Protocol.POLL_LIST -> {
-                pollModel.clear();
                 String body = line.substring(Protocol.POLL_LIST.length() + 1);
-                if (!body.isEmpty()) {
-                    // items look like "P1:[OPEN] question"; split only before the next "P<number>:"
-                    for (String item : body.split(",(?=P\\d+:)")) {
-                        pollModel.addElement(item);
-                    }
-                }
+                // items look like "P1:[OPEN] question"; split only before the next "P<number>:"
+                showPolls(body.isEmpty() ? List.of() : Arrays.asList(body.split(",(?=P\\d+:)")));
             }
             case Protocol.POLL_START -> {
                 String[] s = Protocol.split(line, 5);
