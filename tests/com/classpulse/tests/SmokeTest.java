@@ -241,9 +241,9 @@ public class SmokeTest {
         long exportMs = System.currentTimeMillis() - t0;
         check("two exports downloaded (" + exportMs + " ms; parallel if < 2x demo delay)", errA.get() == null && errP.get() == null);
         String att = Files.readString(a.toPath());
-        check("attendance CSV has username,time,ip,hostname,status", att.contains("username,time,ip,hostname,status")
+        check("attendance CSV has username,date,time,ip,status", att.contains("username,date,time,ip,status")
                 && att.contains("s001,") && att.contains("SUSPICIOUS"));
-        check("poll CSV has counts and percentages", Files.readString(p.toPath()).contains(",Transport,1,50.0,2,CLOSED"));
+        check("poll CSV has counts and student IDs", Files.readString(p.toPath()).contains(",Transport,1,s001,2,CLOSED"));
         boolean denied = false;
         try {
             exporter.download("localhost", s2Token, "ATTENDANCE", joinCode, a, x -> { });

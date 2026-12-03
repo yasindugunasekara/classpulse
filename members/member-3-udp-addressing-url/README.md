@@ -16,7 +16,7 @@
 - `NetworkGuard` (**addressing**):
   1. reject attendance from outside the classroom subnet (prefix-length comparison),
   2. flag one device marking attendance for several students (`SUSPICIOUS`),
-  3. reverse DNS (`getHostName()`) on a pool thread for the CSV.
+  3. reverse DNS (`getHostName()`) on a pool thread for the attendance record.
 - `QuestionImporter` (**URL**): validate the URL, download with `HttpURLConnection` (timeouts, size
   limit, response code, content type), parse CSV, report imported/skipped.
 - `tools/QuestionWebServer`: a tiny JDK `HttpServer` serving `sample-questions.csv` (in this folder) for an offline demo.
@@ -53,7 +53,7 @@
 
 - **Member 1:** `DiscoveryServer` reads `SessionRegistry.activeSessions()`. The NIO server calls `NetworkGuard` on every `ATTEND`, and `QuestionImporter.importAsync()` for `IMPORT_POLLS`; my result goes back via `server.submit()` because only the NIO thread may write to sockets.
 - **Member 2:** `StudentApp` shows my `SessionScanner` list; selecting a session fills the host and join code.
-- **Member 4:** `resolveHostnameAsync()` fills `AttendanceRecord.hostname` for the export CSV.
+- **Member 4:** `resolveHostnameAsync()` fills `AttendanceRecord.hostname`.
 - **Member 5:** the subnet check plus Member 5's rotating code together stop "proxy" attendance from home.
 
 ## 5. Two-minute demo script (word for word)

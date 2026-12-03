@@ -169,6 +169,20 @@ Open a separate terminal for each step:
 The accounts are created on the first server start in `data/users.txt` (PBKDF2 hashes only). Students can
 also click **Register**. Delete `data/users.txt` to reset.
 
+### 2.8 Packages for other laptops (no build needed)
+
+On Windows, run `scripts\package.bat`. It creates two zips in `dist/`:
+
+| Zip | For | Contains |
+|---|---|---|
+| `ClassPulse-Lecturer.zip` | The laptop that runs the server | Server, lecturer and student apps, private TLS key (**do not share with students**) |
+| `ClassPulse-Student.zip` | Every student laptop | Student app and public certificate |
+
+Extract the zip and double-click a `start-*.bat`. Windows needs no Java (a runtime is included). On macOS / Linux,
+install Java 17+ and run `sh start-student.sh`. Both zips must come from the same `package` run or the same keystore.
+The packages set `tls.verifyHostname=false` because the lecturer's IP changes per network; clients still accept only
+the certificate in their truststore.
+
 ---
 
 ## 3. Testing

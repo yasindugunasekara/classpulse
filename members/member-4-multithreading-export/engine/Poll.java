@@ -1,8 +1,10 @@
 // Owner: Member 4, Multithreading and synchronisation | Lecture topic: Atomic variables, concurrent collections, synchronized
 package com.classpulse.engine;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
@@ -14,8 +16,8 @@ import java.util.concurrent.atomic.AtomicIntegerArray;
  * One multiple-choice poll. Votes may arrive from many threads at the same time.
  *
  * Why is vote() safe WITHOUT synchronized?
- *  - voters is a concurrent Set: voters.add(username) is ONE atomic step. If two votes from the
- *    same student race, exactly one add() returns true; the other gets "already voted".
+ *  - votes is a ConcurrentHashMap (username -> option): putIfAbsent() is ONE atomic step. If two votes
+ *    from the same student race, exactly one putIfAbsent() returns null; the other gets "already voted".
  *  - counts is an AtomicIntegerArray: incrementAndGet(i) is an atomic read-modify-write.
  *    With a plain int[] "counts[i]++" is really read, add, write: two threads could both read 5
  *    and both write 6, LOSING a vote.
@@ -37,7 +39,8 @@ public class Poll {
     private final int timeLimitSec;
 
     private final AtomicIntegerArray counts;
-    private final Set<String> voters = ConcurrentHashMap.newKeySet();
+    /** username -> index of the option that student chose. */
+    private final Map<String, Integer> votes = new ConcurrentHashMap<>();
     private final AtomicInteger total = new AtomicInteger();
     /** Set to true on every vote; the 250 ms update task resets it (throttling). */
     private final AtomicBoolean changed = new AtomicBoolean();
@@ -77,7 +80,7 @@ public class Poll {
             if (optionIndex < 0 || optionIndex >= options.size()) {
                 return VoteResult.INVALID_OPTION; // never trust a client-supplied index
             }
-            if (!voters.add(username)) {
+            if (votes.putIfAbsent(username, optionIndex) != null) {
                 return VoteResult.ALREADY_VOTED; // atomic check-and-insert: one vote per student
             }
             counts.incrementAndGet(optionIndex);
@@ -127,11 +130,22 @@ public class Poll {
     }
 
     public boolean hasVoted(String username) {
-        return voters.contains(username);
+        return votes.containsKey(username);
     }
 
     public Set<String> voters() {
-        return Collections.unmodifiableSet(voters);
+        return Collections.unmodifiableSet(votes.keySet());
+    }
+
+    /** For each option (same order as options()), the sorted usernames of the students who chose it. */
+    public List<List<String>> votersByOption() {
+        List<List<String>> result = new ArrayList<>();
+        for (int i = 0; i < options.size(); i++) {
+            result.add(new ArrayList<>());
+        }
+        votes.forEach((username, option) -> result.get(option).add(username));
+        result.forEach(Collections::sort);
+        return result;
     }
 
     public int totalVotes() {

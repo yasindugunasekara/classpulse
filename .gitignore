@@ -1,6 +1,9 @@
 # Build output (recreate with scripts/build)
 out/
 
+# Packages from scripts/package (the lecturer zip holds the PRIVATE key)
+dist/
+
 # TLS keystores: server.p12 holds the PRIVATE key. Recreate with scripts/gen-keystore
 certs/*.p12
 

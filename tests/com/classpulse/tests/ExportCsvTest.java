@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Member 4 checks: poll state machine, 200 parallel voters, and the CSV files that the export server sends
- * (header, escaping of commas and quotes, vote counts and percentages).
+ * (header, escaping of commas and quotes, vote counts and student IDs).
  * Run: java -cp out com.classpulse.tests.ExportCsvTest
  */
 public class ExportCsvTest {
@@ -60,22 +60,32 @@ public class ExportCsvTest {
         check("no lost updates: 50/50/50/50", counts[0] == 50 && counts[1] == 50 && counts[2] == 50 && counts[3] == 50);
 
         // ---- poll CSV ----
-        String polls = CsvBuilder.polls(s, List.of(created, big));
-        check("poll CSV header", polls.contains("pollId,question,option,votes,percent,totalVotes,state"));
+        Poll unused = new Poll("P3", "ABC123", "Never started?", List.of("A", "B"), 30);
+        Poll small = new Poll("P4", "ABC123", "Two voters?", List.of("A", "B"), 30);
+        small.open();
+        small.vote("s002", 0);
+        small.vote("s001", 0);
+        String polls = CsvBuilder.polls(s, List.of(created, big, unused, small));
+        check("poll CSV header", polls.contains("pollId,question,option,votes,studentIds,totalVotes,state"));
         check("title with comma is quoted in comment", polls.startsWith("# IN2120 - Networks, week 5 (join code ABC123)"));
-        check("100% row for P1 option B", polls.contains("P1,Q?,B,1,100.0,1,CLOSED"));
-        check("25% rows for P2", polls.contains("P2,Which protocol is reliable?,TCP,50,25.0,200,CLOSED"));
-        check("one row per option (2 + 4 + 2 header lines)", polls.split("\n").length == 8);
+        check("P1 option B lists its voter", polls.contains("P1,Q?,B,1,s001,1,CLOSED"));
+        check("P2 TCP row has 50 voters", polls.contains("P2,Which protocol is reliable?,TCP,50,u0; u100; "));
+        check("several voters listed, empty when nobody chose it", polls.contains("P4,Two voters?,A,2,s001; s002,2,OPEN")
+                && polls.contains("P4,Two voters?,B,0,,2,OPEN"));
+        check("poll that was never started is left out", !polls.contains("P3,"));
+        check("one row per option (2 + 4 + 2 + 2 header lines)", polls.split("\n").length == 10);
 
         // ---- attendance CSV ----
-        AttendanceRecord a = new AttendanceRecord("s001", System.currentTimeMillis(), "192.168.1.20", AttendanceRecord.Status.PRESENT);
-        a.setHostname("laptop,\"room 4\"");
+        AttendanceRecord a = new AttendanceRecord("s001,\"x\"", System.currentTimeMillis(), "192.168.1.20", AttendanceRecord.Status.PRESENT);
+        a.setHostname("my-laptop");
         AttendanceRecord b = new AttendanceRecord("s002", System.currentTimeMillis(), "192.168.1.20", AttendanceRecord.Status.SUSPICIOUS);
         String att = CsvBuilder.attendance(s, List.of(a, b));
-        check("attendance CSV header", att.contains("username,time,ip,hostname,status"));
-        check("comma and quote escaped", att.contains(",\"laptop,\"\"room 4\"\"\",PRESENT"));
+        check("attendance CSV header", att.contains("username,date,time,ip,status"));
+        check("comma and quote escaped", att.contains("\"s001,\"\"x\"\"\","));
         check("SUSPICIOUS status written", att.contains("s002,") && att.trim().endsWith("SUSPICIOUS"));
-        check("unresolved hostname shown", att.contains("(resolving)"));
+        check("date and time in separate columns",
+                att.matches("(?s).*\ns002,\\d{4}-\\d{2}-\\d{2},\\d{2}:\\d{2}:\\d{2},192\\.168\\.1\\.20,SUSPICIOUS\n"));
+        check("host name is not exported", !att.contains("my-laptop") && !att.contains("(resolving)"));
 
         System.out.println("ExportCsvTest: ALL PASSED");
     }

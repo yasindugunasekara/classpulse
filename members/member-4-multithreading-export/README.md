@@ -16,7 +16,7 @@ thread-safe data (`AtomicIntegerArray`, `ConcurrentHashMap`, `putIfAbsent`), and
 - `AttendanceBook` / `AttendanceRecord`: one mark per student per session with `putIfAbsent`; attendance closes automatically on the same scheduler.
 - `ExportServer`: `ServerSocket` accept loop plus a **fixed pool of 4** (`export-worker-1..4`).
 - `ExportTask`: validate the lecturer token, build the CSV, send `OK|name|size` and then the bytes.
-- `CsvBuilder`: attendance CSV (username, time, ip, hostname, status) and poll CSV (counts and %).
+- `CsvBuilder`: attendance CSV (username, date, time, ip, status) and poll CSV (started polls only: counts and the student IDs per option).
 - `ExportClient`: download on a `SwingWorker` with a progress bar.
 - Auto-save both CSVs into `exports/` when a session ends (in the background).
 
@@ -66,7 +66,7 @@ thread-safe data (`AtomicIntegerArray`, `ConcurrentHashMap`, `putIfAbsent`), and
 | 1:00 | Show the server log | "After exactly 20 seconds the thread **poll-timer-1** closes the poll. It is a ScheduledExecutorService." |
 | 1:10 | Student app: try to vote again | "A second vote is rejected: ERR already voted." |
 | 1:20 | Click "Export attendance CSV" and "Export poll CSV" quickly | "Two exports at once. In the log you see **export-worker-1** and **export-worker-2** working in parallel: a fixed thread pool of 4 workers behind a normal ServerSocket." |
-| 1:45 | Open the attendance CSV | "The file has username, time, IP, hostname and status, including the SUSPICIOUS flag." |
+| 1:45 | Open the attendance CSV | "The file has username, date, time, IP and status, including the SUSPICIOUS flag." |
 
 ## 6. Likely viva questions
 

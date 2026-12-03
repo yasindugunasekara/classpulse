@@ -9,49 +9,57 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 
 /** Builds the two CSV reports. Pure functions: no shared state, so any pool thread may call them. */
 public final class CsvBuilder {
 
+    private static final DateTimeFormatter DATE =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd").withZone(ZoneId.systemDefault());
     private static final DateTimeFormatter TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss").withZone(ZoneId.systemDefault());
+            DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault());
 
     private CsvBuilder() { }
 
-    /** username,time,ip,hostname,status */
+    /** username,date,time,ip,status */
     public static String attendance(ClassSession s, List<AttendanceRecord> records) {
         StringBuilder sb = new StringBuilder();
         sb.append("# ").append(s.moduleCode()).append(" - ").append(s.title()).append(" (join code ").append(s.joinCode()).append(")\n");
-        sb.append("username,time,ip,hostname,status\n");
+        sb.append("username,date,time,ip,status\n");
         for (AttendanceRecord r : records) {
+            Instant marked = Instant.ofEpochMilli(r.timeMillis());
             sb.append(esc(r.username())).append(',')
-              .append(TIME.format(Instant.ofEpochMilli(r.timeMillis()))).append(',')
+              .append(DATE.format(marked)).append(',')
+              .append(TIME.format(marked)).append(',')
               .append(esc(r.ip())).append(',')
-              .append(esc(r.hostname())).append(',')
               .append(r.status()).append('\n');
         }
         return sb.toString();
     }
 
-    /** One row per poll option: pollId,question,option,votes,percent,totalVotes,state */
+    /**
+     * One row per option of every poll that was started (polls still in CREATED are left out):
+     * pollId,question,option,votes,studentIds,totalVotes,state
+     */
     public static String polls(ClassSession s, List<Poll> polls) {
         StringBuilder sb = new StringBuilder();
         sb.append("# ").append(s.moduleCode()).append(" - ").append(s.title()).append(" (join code ").append(s.joinCode()).append(")\n");
-        sb.append("pollId,question,option,votes,percent,totalVotes,state\n");
+        sb.append("pollId,question,option,votes,studentIds,totalVotes,state\n");
         for (Poll p : polls) {
-            int[] counts = p.finalCounts() != null ? p.finalCounts() : p.snapshot();
-            int total = 0;
-            for (int c : counts) {
-                total += c;
+            if (p.state() == Poll.State.CREATED) {
+                continue; // never shown to the students
             }
-            for (int i = 0; i < counts.length; i++) {
-                double pct = total == 0 ? 0 : 100.0 * counts[i] / total;
+            // Counts come from the same copy as the names, so a row always matches even while voting is open.
+            List<List<String>> voters = p.votersByOption();
+            int total = 0;
+            for (List<String> v : voters) {
+                total += v.size();
+            }
+            for (int i = 0; i < voters.size(); i++) {
                 sb.append(p.id()).append(',')
                   .append(esc(p.question())).append(',')
                   .append(esc(p.options().get(i))).append(',')
-                  .append(counts[i]).append(',')
-                  .append(String.format(Locale.ROOT, "%.1f", pct)).append(',')
+                  .append(voters.get(i).size()).append(',')
+                  .append(esc(String.join("; ", voters.get(i)))).append(',')
                   .append(total).append(',')
                   .append(p.state()).append('\n');
             }
