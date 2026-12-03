@@ -59,6 +59,8 @@ public final class Protocol {
     public static final String POLL_END = "POLL_END";
     public static final String VOTE_OK = "VOTE_OK";
     public static final String SYS = "SYS";
+    /** LOG|[thread] [component] message: server activity caused by the lecturer (lecturer only). */
+    public static final String LOG = "LOG";
 
     // ---- UDP discovery (port 6002) ----
     public static final String DISCOVER = "CLASSPULSE_DISCOVER";

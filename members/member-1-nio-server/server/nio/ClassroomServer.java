@@ -338,6 +338,18 @@ public final class ClassroomServer implements PollManager.Listener {
         });
     }
 
+    /** Shows one server log line in the Lecturer Dashboard (students never get these). */
+    public void sendLogToLecturers(String text) {
+        String line = Protocol.join(Protocol.LOG, Protocol.sanitizeFreeText(text));
+        runOnNio(() -> {
+            for (ClientConnection c : new ArrayList<>(registry.onlineClients())) {
+                if (c.isLecturer()) {
+                    send(c, line);
+                }
+            }
+        });
+    }
+
     public void sendToLecturer(String joinCode, String line) {
         runOnNio(() -> {
             ClassSession s = registry.get(joinCode);
@@ -358,7 +370,11 @@ public final class ClassroomServer implements PollManager.Listener {
     private void handleLine(ClientConnection c, String line) {
         String[] p = Protocol.split(line, 2);
         String cmd = p[0].trim();
-        Log.info(COMPONENT, c + " -> " + (Protocol.AUTH.equals(cmd) ? "AUTH|***" : line));
+        if (c.isLecturer() && !Protocol.AUTH.equals(cmd)) {
+            Log.task(COMPONENT, c + " -> " + line);
+        } else {
+            Log.info(COMPONENT, c + " -> " + (Protocol.AUTH.equals(cmd) ? "AUTH|***" : line));
+        }
 
         if (!c.isAuthenticated()) {
             if (!Protocol.AUTH.equals(cmd)) {
@@ -533,14 +549,14 @@ public final class ClassroomServer implements PollManager.Listener {
             send(c, "ERR|title must be 1-100 characters");
             return;
         }
-        ClassSession old = registry.activeSessionOf(c.username);
-        if (old != null) {
-            endSession(c, old); // one active session per lecturer
+        if (registry.activeSessionOf(c.username) != null) {
+            send(c, "ERR|end the current session first"); // one active session per lecturer
+            return;
         }
         ClassSession s = registry.createSession(module, title, c.username);
         codes.startSession(s.joinCode()); // fresh HMAC secret for this session (Member 5)
         c.joinCode = s.joinCode();
-        Log.info(COMPONENT, "session " + s.joinCode() + " created by " + c.username + ": " + module + " " + title);
+        Log.task(COMPONENT, "session " + s.joinCode() + " created by " + c.username + ": " + module + " " + title);
         send(c, sessionLine(s));
         sendPollList(c, s.joinCode());
         writeDebugCode(s.joinCode(), "-");
@@ -561,7 +577,7 @@ public final class ClassroomServer implements PollManager.Listener {
         registry.endSession(s);
         codes.endSession(code);
         lecturer.joinCode = null;
-        Log.info(COMPONENT, "session " + code + " ended");
+        Log.task(COMPONENT, "session " + code + " ended");
         writeDebugCode("-", "-");
         sessionEndListener.accept(code); // Member 4 auto-saves the CSVs in the background
     }

@@ -66,7 +66,7 @@ public class ExportServer {
         while (running) {
             try {
                 Socket s = serverSocket.accept();                 // blocks until a client connects
-                Log.info(COMPONENT, "accepted " + s.getRemoteSocketAddress() + ", handing to the pool");
+                Log.task(COMPONENT, "accepted " + s.getRemoteSocketAddress() + ", handing to the pool");
                 workers.execute(new ExportTask(s, tokens, registry, attendance, polls, delay));
             } catch (IOException e) {
                 if (running) {
@@ -91,7 +91,7 @@ public class ExportServer {
                 Path p = dir.resolve(joinCode + "_polls_" + stamp + ".csv");
                 Files.writeString(a, CsvBuilder.attendance(s, attendance.records(joinCode)), StandardCharsets.UTF_8);
                 Files.writeString(p, CsvBuilder.polls(s, polls.pollsOf(joinCode)), StandardCharsets.UTF_8);
-                Log.info(COMPONENT, "auto-saved " + a + " and " + p);
+                Log.task(COMPONENT, "auto-saved " + a + " and " + p);
             } catch (IOException e) {
                 Log.error(COMPONENT, "auto-save failed: " + e.getMessage());
             }

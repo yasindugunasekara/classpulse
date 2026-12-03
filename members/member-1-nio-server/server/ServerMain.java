@@ -50,6 +50,7 @@ public class ServerMain {
         DiscoveryServer discovery = new DiscoveryServer(config, registry);
         ExportServer export = new ExportServer(config, tokens, registry, attendance, polls);
         classroom.setSessionEndListener(export::autoSave);
+        Log.setTaskListener(classroom::sendLogToLecturers);
 
         try {
             login.start();

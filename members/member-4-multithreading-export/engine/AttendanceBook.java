@@ -49,12 +49,12 @@ public class AttendanceBook {
         w.closesAtMillis = System.currentTimeMillis() + durationSec * 1000L;
         w.closer = scheduler.schedule(() -> {
             if (close(joinCode)) {
-                Log.info(COMPONENT, "attendance for " + joinCode + " closed automatically (time is up)");
+                Log.task(COMPONENT, "attendance for " + joinCode + " closed automatically (time is up)");
                 onClosed.run();
             }
         }, durationSec, TimeUnit.SECONDS);
         book.computeIfAbsent(joinCode, k -> new ConcurrentHashMap<>());
-        Log.info(COMPONENT, "attendance OPEN for " + joinCode + " for " + durationSec + " s");
+        Log.task(COMPONENT, "attendance OPEN for " + joinCode + " for " + durationSec + " s");
         return w.closesAtMillis;
     }
 

@@ -52,7 +52,7 @@ public class ExportTask implements Runnable {
             BufferedReader in = new BufferedReader(new InputStreamReader(s.getInputStream(), StandardCharsets.UTF_8));
             OutputStream out = s.getOutputStream();
             String line = in.readLine();
-            Log.info(COMPONENT, "task started for " + s.getRemoteSocketAddress());
+            Log.task(COMPONENT, "task started for " + s.getRemoteSocketAddress());
 
             String[] p = line == null ? new String[0] : Protocol.split(line, 4);
             if (p.length != 4 || !Protocol.EXPORT.equals(p[0])) {
@@ -88,7 +88,7 @@ public class ExportTask implements Runnable {
             reply(out, Protocol.join("OK", fileName, bytes.length)); // header line first
             out.write(bytes);                                         // then the raw file bytes
             out.flush();
-            Log.info(COMPONENT, "sent " + fileName + " (" + bytes.length + " bytes) to " + who.username());
+            Log.task(COMPONENT, "sent " + fileName + " (" + bytes.length + " bytes) to " + who.username());
         } catch (IOException e) {
             Log.warn(COMPONENT, "export failed: " + e.getMessage());
         } catch (InterruptedException e) {

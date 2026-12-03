@@ -20,6 +20,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -212,11 +213,8 @@ public class StudentApp extends JFrame implements ServerListener {
         }
     }
 
-    /** Only possible outside a live session: removes what the last session left behind, then searches again. */
+    /** Only possible outside a live session (e.g. after a lost connection): removes the old poll, then searches again. */
     private void refresh() {
-        if (joinCodeField.getText().trim().equalsIgnoreCase(endedCode)) {
-            joinCodeField.setText("");
-        }
         clearPoll();
         new Thread(scanner::refreshNow, "udp-refresh").start();
     }
@@ -298,10 +296,7 @@ public class StudentApp extends JFrame implements ServerListener {
                 sessionLabel.setText("Joined " + s[2] + " - " + s[3] + "  (join code " + s[1] + ")");
                 joinedCode = s[1];
                 refreshButton.setEnabled(false);
-                // Forget the previous session's attendance; the server sends ATT_OPEN / ATT_OK next if they apply.
-                markButton.setEnabled(false);
-                attStatus.setText("Attendance is not open yet");
-                attStatus.setForeground(Color.DARK_GRAY);
+                clearAttendance(); // the server sends ATT_OPEN / ATT_OK next if they apply
             }
             case Protocol.ATT_OPEN -> {
                 if (!attStatus.getText().startsWith("Attendance marked")) {
@@ -354,9 +349,14 @@ public class StudentApp extends JFrame implements ServerListener {
                 appendLog(line.substring(4));
                 if (line.contains("Session ended")) {
                     sessionLabel.setText("The lecturer ended the session.");
-                    markButton.setEnabled(false);
                     endedCode = joinedCode;
                     joinedCode = null;
+                    if (joinCodeField.getText().trim().equalsIgnoreCase(endedCode)) {
+                        joinCodeField.setText("");
+                    }
+                    clearAttendance();
+                    clearPoll();
+                    showSessions(Collections.list(sessionModel.elements())); // drops the ended session from the list
                     if (client != null) {
                         client.rememberJoinCode(null); // a reconnect must not try to join the ended session
                     }
@@ -400,6 +400,13 @@ public class StudentApp extends JFrame implements ServerListener {
         chart.setPoll("Results appear after you vote", options);
         appendLog("New poll: " + s[4]);
         toFront(); // the question "pops up"
+    }
+
+    private void clearAttendance() {
+        codeField.setText("");
+        markButton.setEnabled(false);
+        attStatus.setText("Attendance is not open yet");
+        attStatus.setForeground(Color.DARK_GRAY);
     }
 
     private void clearPoll() {

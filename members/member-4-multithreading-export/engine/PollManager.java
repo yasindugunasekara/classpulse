@@ -77,7 +77,7 @@ public class PollManager {
         String id = "P" + nextId.getAndIncrement();
         Poll poll = new Poll(id, joinCode, question.trim(), clean, timeLimitSec);
         polls.put(id, poll);
-        Log.info(COMPONENT, "created poll " + id + " (" + clean.size() + " options, " + timeLimitSec + " s): " + question);
+        Log.task(COMPONENT, "created poll " + id + " (" + clean.size() + " options, " + timeLimitSec + " s): " + question);
         return poll;
     }
 
@@ -112,17 +112,17 @@ public class PollManager {
             return false;
         }
         ScheduledFuture<?> timer = scheduler.schedule(() -> {
-            Log.info(COMPONENT, "time is up for poll " + poll.id() + ", closing it");
+            Log.task(COMPONENT, "time is up for poll " + poll.id() + ", closing it");
             finish(poll);
         }, poll.timeLimitSec(), TimeUnit.SECONDS);
         poll.setTimer(timer);
-        Log.info(COMPONENT, "started poll " + poll.id() + ", closes in " + poll.timeLimitSec() + " s");
+        Log.task(COMPONENT, "started poll " + poll.id() + ", closes in " + poll.timeLimitSec() + " s");
         return true;
     }
 
     /** Lecturer pressed Stop. Returns false if it was not open. */
     public boolean stopPoll(Poll poll) {
-        Log.info(COMPONENT, "lecturer stopped poll " + poll.id());
+        Log.task(COMPONENT, "lecturer stopped poll " + poll.id());
         return finish(poll);
     }
 
@@ -132,7 +132,7 @@ public class PollManager {
         if (fin == null) {
             return false; // somebody else already closed it
         }
-        Log.info(COMPONENT, "poll " + poll.id() + " CLOSED, final total = " + poll.totalVotes());
+        Log.task(COMPONENT, "poll " + poll.id() + " CLOSED, final total = " + poll.totalVotes());
         Listener l = listener;
         if (l != null) {
             l.onPollEnded(poll, fin, poll.totalVotes());

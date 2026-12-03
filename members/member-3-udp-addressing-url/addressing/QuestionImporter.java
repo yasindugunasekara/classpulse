@@ -57,7 +57,7 @@ public class QuestionImporter {
         if (!"http".equals(scheme) && !"https".equals(scheme)) {
             return new ImportResult(List.of(), 0, "only http and https URLs are allowed");
         }
-        Log.info(COMPONENT, "fetching " + url + " (host=" + url.getHost() + ", port=" + url.getPort()
+        Log.task(COMPONENT, "fetching " + url + " (host=" + url.getHost() + ", port=" + url.getPort()
                 + ", path=" + url.getPath() + ")");
 
         HttpURLConnection conn = null;
@@ -140,7 +140,7 @@ public class QuestionImporter {
             }
             list.add(new ImportedQuestion(question, time, options));
         }
-        Log.info(COMPONENT, "parsed " + list.size() + " questions, skipped " + skipped + " bad lines");
+        Log.task(COMPONENT, "parsed " + list.size() + " questions, skipped " + skipped + " bad lines");
         return new ImportResult(list, skipped, null);
     }
 

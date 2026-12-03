@@ -64,6 +64,7 @@ public class LecturerDashboard extends JFrame implements ServerListener {
     // session
     private final JTextField moduleField = new JTextField("IN2120", 8);
     private final JTextField titleField = new JTextField("Network Programming", 18);
+    private final JButton createButton = new JButton("Create session"); // disabled while a session is live
     private final JLabel joinCodeLabel = big("------", 30f);
     private final JLabel sessionLabel = new JLabel("No session yet");
     private final JLabel connLabel = new JLabel("Connecting...");
@@ -134,10 +135,9 @@ public class LecturerDashboard extends JFrame implements ServerListener {
         form.add(moduleField);
         form.add(new JLabel("Title:"));
         form.add(titleField);
-        JButton create = new JButton("Create session");
-        create.addActionListener(e -> client.send(Protocol.join(Protocol.CREATE_SESSION,
+        createButton.addActionListener(e -> client.send(Protocol.join(Protocol.CREATE_SESSION,
                 Protocol.sanitize(moduleField.getText()), Protocol.sanitizeFreeText(titleField.getText()))));
-        form.add(create);
+        form.add(createButton);
         JButton end = new JButton("End session");
         end.addActionListener(e -> client.send(Protocol.END_SESSION));
         form.add(end);
@@ -432,10 +432,14 @@ public class LecturerDashboard extends JFrame implements ServerListener {
     private void handle(String line) {
         String[] p = Protocol.split(line, 5);
         switch (p[0]) {
-            case Protocol.OK -> appendLog("Logged in as " + (p.length > 2 ? p[2] : "?"));
+            case Protocol.OK -> {
+                appendLog("Logged in as " + (p.length > 2 ? p[2] : "?"));
+                createButton.setEnabled(true); // if a session is still live, SESSION follows and disables it
+            }
             case Protocol.SESSION -> {
                 String[] s = Protocol.split(line, 4);
                 joinCode = s[1];
+                createButton.setEnabled(false);
                 joinCodeLabel.setText(s[1]);
                 sessionLabel.setText(s[2] + " - " + s[3]);
                 appendLog("Session " + s[1] + " is live. Students can now discover it.");
@@ -478,11 +482,17 @@ public class LecturerDashboard extends JFrame implements ServerListener {
                 }
                 if (text.startsWith("Session ended")) {
                     joinCode = null;
+                    createButton.setEnabled(true);
                     joinCodeLabel.setText("------");
                     sessionLabel.setText("Session ended (CSV files auto-saved on the server in exports/)");
                     pollModel.clear();
+                    attCount.setText("0 / 0");
+                    warnings.setText("");
+                    chart.clear("No poll yet");
+                    pollTimer.setText(" ");
                 }
             }
+            case Protocol.LOG -> appendLog(line.substring(4)); // [thread] [component] message
             case Protocol.ERR -> appendLog("ERROR: " + (p.length > 1 ? line.substring(4) : line));
             default -> { }
         }

@@ -3,6 +3,7 @@ package com.classpulse.common;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.function.Consumer;
 
 /**
  * Tiny logger. Format: [HH:mm:ss.SSS] [thread] [component] message
@@ -14,7 +15,23 @@ public final class Log {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS");
 
+    private static volatile Consumer<String> taskListener;
+
     private Log() { }
+
+    /** The server sets this to show task() lines in the Lecturer Dashboard. */
+    public static void setTaskListener(Consumer<String> listener) {
+        taskListener = listener;
+    }
+
+    /** Like info(), for work the lecturer started: also passed on as "[thread] [component] message". */
+    public static void task(String component, String message) {
+        info(component, message);
+        Consumer<String> listener = taskListener;
+        if (listener != null) {
+            listener.accept("[" + Thread.currentThread().getName() + "] [" + component + "] " + message);
+        }
+    }
 
     public static void info(String component, String message) {
         print(System.out, component, message);
